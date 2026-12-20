@@ -1,0 +1,30 @@
+name: Actualizar teatros
+
+on:
+  schedule:
+    - cron: "45 2 * * *"   # cada noche a las 02:45 UTC (03:45 o 04:45 en Valencia)
+  workflow_dispatch:        # permite lanzarlo a mano desde la pestaña Actions
+
+permissions:
+  contents: write
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Recoger programación
+        run: python scraper/scrape.py
+      - name: Guardar cambios
+        if: always()
+        run: |
+          git config user.name "teatros-bot"
+          git config user.email "teatros-bot@users.noreply.github.com"
+          git pull --rebase || true
+          git add data.json debug 2>/dev/null || true
+          git commit -m "Actualizar teatros $(date -u +%F)" || echo "Sin cambios"
+          git push

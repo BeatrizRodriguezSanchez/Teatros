@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Teatros de Valencia</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F3EFF4;--surf:#fff;--ink:#2A1430;--mut:#6A5A70;--line:#D9CFDD;--acc:#8A2BA8;--accink:#fff;--hl:#F2B705;--hlink:#2b2000;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#150D19;--surf:#211528;--ink:#F1E8F4;--mut:#B3A2BA;--line:#392846;--acc:#D08BE6;--accink:#1d0a24;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#150D19;--surf:#211528;--ink:#F1E8F4;--mut:#B3A2BA;--line:#392846;--acc:#D08BE6;--accink:#1d0a24;color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:920px;margin:0 auto;padding:28px 16px 48px}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0 0 6px;letter-spacing:-.02em;font-weight:800}
+.note{margin:0 0 22px;color:var(--mut);font-size:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#days{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px 14px}
+#days button{flex:0 0 auto;min-width:66px;display:flex;flex-direction:column;align-items:center;padding:8px 6px 6px;background:var(--surf);border:1px solid var(--line);border-radius:10px}
+#days .w{font-size:13px;color:var(--mut)}
+#days .n{font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.03em}
+#days .m{font-size:12px;color:var(--mut);min-height:16px}
+#days button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#days button[aria-pressed="true"] .w,#days button[aria-pressed="true"] .m{color:var(--bg);opacity:.8}
+.filters{display:grid;gap:10px;margin-bottom:22px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>span{font-size:14px;color:var(--mut);min-width:64px}
+input[type=search]{font:inherit;width:100%;max-width:340px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surf);color:var(--ink)}
+.chip{padding:6px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surf);font-size:14px}
+.chip[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+h2{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}
+#count{margin:0 0 14px;color:var(--mut);font-size:14px}
+.venue{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:14px 16px 6px;margin-bottom:12px}
+.vh{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin-bottom:6px}
+.vh h3{margin:0;font-size:20px;letter-spacing:-.01em}
+.vh span{font-size:13px;color:var(--mut)}
+.ev{display:grid;grid-template-columns:1fr auto;gap:6px 14px;padding:10px 0;border-top:1px solid var(--line);align-items:start}
+.et{font-weight:600}
+.es{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.times{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}
+.times li{padding:6px 10px;border:1px solid var(--line);border-radius:8px;font-weight:600;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--hl);color:var(--hlink);margin-left:6px;vertical-align:1px}
+.buy{font-size:14px;font-weight:600;white-space:nowrap}
+.empty{padding:28px 16px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--mut)}
+.empty button{margin-top:10px;padding:8px 16px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg)}
+.legend{margin-top:14px;font-size:13px;color:var(--mut)}
+@media (max-width:560px){.row>span{min-width:100%}}
+</style>
+</head>
+<body>
+<main>
+<h1>Teatros de Valencia</h1>
+<p class="note" id="upd">Cargando programación…</p>
+<nav id="days" aria-label="Elegir día"></nav>
+<section class="filters" aria-label="Filtros">
+<div class="row"><input id="q" type="search" placeholder="Buscar espectáculo" aria-label="Buscar espectáculo"></div>
+<div class="row" id="fv"><span>Sala</span></div>
+</section>
+<h2 id="dayTitle"></h2>
+<p id="count"></p>
+<div id="list" aria-live="polite"></div>
+<p class="legend" id="miss"></p>
+<p class="legend">Algunos espectáculos solo indican las fechas en que están en cartel: pulsa Entradas o consulta la web de la sala para ver los horarios exactos. La programación puede cambiar.</p>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+/* Datos fijos de cada sala (nombre, zona y web). La programación viene de data.json */
+const VENUES=[
+{id:'artea',n:'Artea Espai'},
+{id:'talia',n:'Teatre Talia',z:'Valencia, c/ Caballeros',web:'https://www.teatretalia.es/programacion'},
+{id:'olympia',n:'Teatro Olympia',z:'Valencia, c/ San Vicente Mártir',web:'https://www.teatro-olympia.com/programacion'},
+{id:'arts',n:'Les Arts'},
+{id:'micalet',n:'Teatre El Micalet'},
+{id:'principal',n:'Teatro Principal',z:'Programación en el Teatre Martín i Soler',web:'https://ivc.gva.es/val/escena-val/programacio-escena/teatre-principal-de-valencia-escena'},
+{id:'rialto',n:'Teatro Rialto',z:'Valencia, plaza del Ayuntamiento',web:'https://ivc.gva.es/val/escena-val/programacio-escena/teatre-rialto-de-valencia-escena'},
+{id:'rambleta',n:'La Rambleta'},
+{id:'russafa',n:'Sala Russafa'},
+{id:'carme',n:'Sala Carme Teatre'},
+{id:'off',n:'La Off Artes Escénicas'},
+{id:'flumen',n:'Teatro Flumen'},
+{id:'carolina',n:'Teatro Carolina'},
+{id:'escalante',n:'Teatro Escalante'}
+];
+const wdShort=new Intl.DateTimeFormat('es-ES',{weekday:'short'});
+const mo=new Intl.DateTimeFormat('es-ES',{month:'short'});
+const full=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long'});
+const dm=new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short'});
+const dayNames=['domingos','lunes','martes','miércoles','jueves','viernes','sábados'];
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const parse=s=>{const[y,m,d]=s.split('-');return new Date(+y,+m-1,+d)};
+const S={day:0,venues:new Set(),q:''};
+let D=null,DAYS=[];
+
+$('#fv').insertAdjacentHTML('beforeend',`<button class="chip" data-k="v" data-v="all">Todas</button>`+VENUES.map(v=>`<button class="chip" data-k="v" data-v="${v.id}">${v.n}</button>`).join(''));
+
+/* Espectáculos de una sala que hay un día concreto (key = aaaa-mm-dd) */
+function eventsFor(key,vid){
+const wd=parse(key).getDay(),out=[];
+(D.events||[]).forEach(ev=>{
+if(ev.v!==vid||key<ev.s||key>ev.e)return;
+if(ev.h){const t=ev.h[String(wd)];if(!t)return;out.push({ev,times:t,label:''});return}
+if(ev.w){if(!ev.w.includes(wd))return;out.push({ev,times:null,label:'Todos los '+dayNames[wd]});return}
+out.push({ev,times:null,label:ev.s===ev.e?'Función este día, consulta la hora':'En cartel del '+dm.format(parse(ev.s))+' al '+dm.format(parse(ev.e))+', consulta los horarios'});
+});
+return out;
+}
+function sync(){
+document.querySelectorAll('button[data-k]').forEach(b=>{
+const k=b.dataset.k,v=b.dataset.v;let on=false;
+if(k==='reset')return;
+if(k==='day')on=+v===S.day;
+else if(k==='v')on=v==='all'?S.venues.size===0:S.venues.has(v);
+b.setAttribute('aria-pressed',on);
+});
+}
+function render(){
+sync();
+const key=D.days[S.day],d=DAYS[S.day];
+const today=D.days[0]===key;
+$('#dayTitle').textContent=(today?'Hoy, ':'')+(today?full.format(d):cap(full.format(d)));
+const q=S.q.trim().toLowerCase();
+let n=0,html='';
+VENUES.forEach(v=>{
+if(S.venues.size&&!S.venues.has(v.id))return;
+const items=eventsFor(key,v.id).filter(x=>!q||x.ev.t.toLowerCase().includes(q));
+if(!items.length)return;
+n+=items.length;
+const rows=items.map(({ev,times,label})=>`<div class="ev"><div class="et">${esc(ev.t)}${label?`<span class="es">${esc(label)}</span>`:''}</div>${ev.u?`<a class="buy" href="${esc(ev.u)}" target="_blank" rel="noopener">Entradas</a>`:'<span></span>'}${times?`<ul class="times">${times.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}</div>`).join('');
+html+=`<article class="venue"><div class="vh"><h3>${v.web?`<a href="${esc(v.web)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${esc(v.n)}</a>`:esc(v.n)}</h3>${v.z?`<span>${esc(v.z)}</span>`:''}</div>${rows}</article>`;
+});
+$('#count').textContent=n?`${n} ${n===1?'espectáculo':'espectáculos'}`:'';
+$('#list').innerHTML=html||`<div class="empty">No hay espectáculos con estos filtros. Prueba con otro día u otra sala.<br><button data-k="reset">Quitar filtros</button></div>`;
+}
+function fail(msg){$('#upd').textContent=msg;$('#list').innerHTML='';$('#days').innerHTML=''}
+async function init(){
+try{const r=await fetch('data.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;D=await r.json()}
+catch(e){return fail('No se ha podido cargar data.json. Abre la página desde su enlace de GitHub Pages, no desde el archivo.')}
+if(!D.days||!D.days.length)return fail('Todavía no hay datos. Lanza la acción Actualizar teatros en GitHub y recarga.');
+DAYS=D.days.map(parse);
+$('#upd').textContent='Programación actualizada el '+new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(D.generated))+'.';
+$('#days').innerHTML=DAYS.map((x,i)=>`<button data-k="day" data-v="${i}"><span class="w">${wdShort.format(x).replace('.','')}</span><span class="n">${x.getDate()}</span><span class="m">${(i===0||x.getDate()===1)?mo.format(x).replace('.',''):''}</span></button>`).join('');
+const byId=Object.fromEntries((D.venues||[]).map(x=>[x.id,x]));
+const pend=VENUES.filter(v=>byId[v.id]&&byId[v.id].pendiente).map(v=>v.n);
+const vacias=VENUES.filter(v=>byId[v.id]&&!byId[v.id].pendiente&&!byId[v.id].n).map(v=>v.n);
+let m='';
+if(pend.length)m+='Salas todavía sin conectar: '+pend.join(', ')+'. ';
+if(vacias.length)m+='Sin espectáculos en la fuente esta noche: '+vacias.join(', ')+'.';
+$('#miss').textContent=m;
+render();
+}
+document.addEventListener('click',e=>{
+const b=e.target.closest('button[data-k]');if(!b||!D)return;
+const k=b.dataset.k,v=b.dataset.v;
+if(k==='day')S.day=+v;
+else if(k==='v'){if(v==='all')S.venues.clear();else S.venues.has(v)?S.venues.delete(v):S.venues.add(v)}
+else if(k==='reset'){S.venues.clear();S.q='';$('#q').value=''}
+render();
+});
+$('#q').addEventListener('input',e=>{S.q=e.target.value;if(D)render()});
+init();
+</script>
+</body>
+</html>
