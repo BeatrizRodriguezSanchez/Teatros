@@ -24,7 +24,8 @@ jobs:
         run: |
           git config user.name "teatros-bot"
           git config user.email "teatros-bot@users.noreply.github.com"
-          git pull --rebase || true
-          git add data.json debug 2>/dev/null || true
+          git add data.json
+          git add debug 2>/dev/null || true
           git commit -m "Actualizar teatros $(date -u +%F)" || echo "Sin cambios"
+          git pull --rebase || true
           git push
