@@ -80,6 +80,18 @@ def fecha(d, m, y):
         return None
 
 
+def get_retry(sess, url, intentos=3):
+    """Pide una página y reintenta si no responde bien (algunas webs fallan a ratos)."""
+    r = None
+    for i in range(intentos):
+        r = get(sess, url)
+        if r is not None and r.ok and len(r.text) > 2000:
+            return r
+        log(f"   intento {i + 1}: " + ("sin respuesta" if r is None else f"código {r.status_code}, {len(r.text)} caracteres"))
+        time.sleep(5 * (i + 1))
+    return r
+
+
 # ---------- Plataforma de Olympia y Talía ----------
 RE_FECHA_ES = re.compile(rf"(\d{{1,2}})\s+(?:de\s+)?({MESES_ALT})(?:\s+(?:de\s+)?(\d{{4}}))?", re.I)
 RE_TODOS = re.compile(rf"todos\s+los\s+({DIAS_ALT})", re.I)
@@ -217,6 +229,11 @@ def main():
     desde, hasta = hoy.date(), hoy.date() + dt.timedelta(days=DAYS)
     dias = [(desde + dt.timedelta(i)).isoformat() for i in range(DAYS)]
     eventos, informe, total = [], [], 0
+    previos = []
+    try:
+        previos = json.loads(OUT.read_text(encoding="utf-8")).get("events", [])
+    except (OSError, ValueError):
+        pass
     for v in VENUES:
         if not v.get("fuente"):
             informe.append({"id": v["id"], "n": 0, "pendiente": True})
@@ -224,21 +241,34 @@ def main():
         log(f"- {v['id']} ({v['fuente']})")
         crudo, evs = "", []
         if v["fuente"] == "ibermedia":
-            r = get(sess, v["web"])
-            if r is not None and r.ok:
-                crudo = r.text
-                evs = parse_ibermedia(r.text, hoy)
+            r = get_retry(sess, v["web"])
+            if r is None:
+                crudo = "sin respuesta"
+            else:
+                crudo = f"código {r.status_code}\n" + r.text
+                if r.ok:
+                    evs = parse_ibermedia(r.text, hoy)
         elif v["fuente"] == "ivc":
             evs, crudo = scrape_ivc(sess, v, hoy)
         evs = [e for e in evs if dt.date.fromisoformat(e["e"]) >= desde and dt.date.fromisoformat(e["s"]) <= hasta]
         for e in evs:
             e["v"] = v["id"]
         log(f"   {len(evs)} espectáculos")
-        if not evs and crudo:
-            DEBUG.mkdir(exist_ok=True)
-            (DEBUG / f"{v['id']}.txt").write_text(crudo[:200000], encoding="utf-8")
+        reutil = False
+        if not evs:
+            if crudo:
+                DEBUG.mkdir(exist_ok=True)
+                (DEBUG / f"{v['id']}.txt").write_text(crudo[:200000], encoding="utf-8")
+            viejos = [e for e in previos if e.get("v") == v["id"]
+                      and dt.date.fromisoformat(e["e"]) >= desde and dt.date.fromisoformat(e["s"]) <= hasta]
+            if viejos:
+                log(f"   no se ha podido leer: se reutilizan {len(viejos)} de la última lectura correcta")
+                evs, reutil = viejos, True
         eventos += evs
-        informe.append({"id": v["id"], "n": len(evs)})
+        item = {"id": v["id"], "n": len(evs)}
+        if reutil:
+            item["reutilizado"] = True
+        informe.append(item)
         total += len(evs)
     if total == 0:
         log("ERROR: no se ha conseguido ningún espectáculo. data.json no se modifica.")
